@@ -169,9 +169,7 @@ function aplicar_externo(array &$clientes, array $it): array {
     if (isset($it['enviar_arquivos'])) $c['enviarArquivos'] = (bool) $it['enviar_arquivos'];
     if (isset($it['master_remote'])) $c['masterRemote'] = (bool) $it['master_remote'];
     if (isset($it['automatico'])) {
-        $auto = (bool) $it['automatico'];
-        if ($auto && empty($c['automatico'])) $c['autoProximo'] = date('Y-m');
-        $c['automatico'] = $auto;
+        $c['automatico'] = (bool) $it['automatico'];
     }
     if ($gerado !== null) { $c['gerados'] = (array) ($c['gerados'] ?? []); $c['gerados'][$mes] = $gerado; }
     if ($pend) {
@@ -418,7 +416,7 @@ if (isset($_GET['api'])) {
                 'masterRemote' => !empty($c['masterRemote']),
                 'noCrm' => !empty($c['noCrm']), // está cadastrado no Gold Tech CRM (atualizado pela sincronização)
                 'prazoDia' => max(1, min(28, (int) ($c['prazoDia'] ?? 10))),
-                // Envio automático: dia do mês em que o envio acontece e o próximo mês a preencher sozinho.
+                // Envio automático: dia do mês em que o envio acontece. autoProximo só serve para a limpeza única das datas preenchidas sem e-mail.
                 'envioDia' => max(0, min(28, (int) ($c['envioDia'] ?? 0))),
                 'autoProximo' => preg_match('/^\d{4}-\d{2}$/', (string) ($c['autoProximo'] ?? '')) ? (string) $c['autoProximo'] : '',
                 'gerados' => (object) $gerados, // sempre objeto {"AAAA-MM": data}, mesmo vazio
@@ -776,7 +774,8 @@ dialog h3 { margin: 0; font-size: 18px; }
   }
   function textoPrazo(s) {
     if (s.gerado) return s.gerado <= s.prazo ? 'no prazo' : 'gerado ' + diasEntre(s.prazo, s.gerado) + ' dia(s) depois do prazo';
-    if (s.cls === 'auto') return s.envio ? 'envio automático em ' + br(s.envio) : 'informe o dia do envio automático';
+    if (s.cls === 'auto') return !s.envio ? 'informe o dia do envio automático'
+      : s.envio < hojeISO() ? 'envio previsto em ' + br(s.envio) + ', e-mail ainda não chegou' : 'envio automático em ' + br(s.envio);
     var d = diasEntre(hojeISO(), s.prazo);
     if (d > 1) return 'faltam ' + d + ' dias'; if (d === 1) return 'vence amanhã'; if (d === 0) return 'vence hoje';
     return 'venceu há ' + (-d) + ' dia(s)';
@@ -933,23 +932,21 @@ dialog h3 { margin: 0; font-size: 18px; }
         delete c.gerados[m]; salvar('Data apagada');
       });
   }
-  // Clientes automáticos: quando chega o dia do envio, a data "gerado em" é preenchida sozinha.
-  // autoProximo guarda o próximo mês a preencher, então uma data apagada à mão não volta.
-  function preencherAutomaticos() {
-    var hoje = hojeISO(), mudou = false;
+  // Clientes automáticos não ganham mais data sozinhos: o "gerado em" só entra quando a
+  // integração lê o e-mail do envio. Antes a tela preenchia a data no dia do envio; aqui
+  // apagamos essas datas (meses antes de autoProximo, sem e-mail, com o dia do envio) uma vez só.
+  function corrigirAutomaticos() {
+    var mudou = false;
     estado.clientes.forEach(function (c) {
-      if (!c.automatico || !c.envioDia) return;
-      if (!c.autoProximo) { c.autoProximo = mesDe(new Date()); mudou = true; }
-      while (c.autoProximo <= mesDe(new Date()) && prazoISO(c.autoProximo, c.envioDia) <= hoje) {
-        c.gerados = c.gerados || {};
-        if (!c.gerados[c.autoProximo]) c.gerados[c.autoProximo] = prazoISO(c.autoProximo, c.envioDia);
-        c.autoProximo = somaMes(c.autoProximo, 1); mudou = true;
-      }
+      if (!c.autoProximo) return;
+      Object.keys(c.gerados || {}).forEach(function (m) {
+        if (m < c.autoProximo && !(c.envios || {})[m] && c.envioDia && c.gerados[m] === prazoISO(m, c.envioDia)) delete c.gerados[m];
+      });
+      c.autoProximo = ''; mudou = true;
     });
     return mudou;
   }
   function salvar(msg, desfazer) {
-    preencherAutomaticos();
     desenhar();
     return api('salvar', { rev: estado.rev, clientes: estado.clientes })
       .then(function (r) { estado.rev = r.rev; if (msg) aviso(msg + ' · salvo', desfazer); })
@@ -979,7 +976,7 @@ dialog h3 { margin: 0; font-size: 18px; }
         if (!c.pendencias || Array.isArray(c.pendencias)) c.pendencias = {};
       });
       avisarPendenciasNovas();
-      if (preencherAutomaticos()) salvar('Datas do envio automático atualizadas'); else desenhar();
+      if (corrigirAutomaticos()) salvar('Datas preenchidas sem o e-mail do envio foram apagadas'); else desenhar();
     });
   }
 
@@ -1008,8 +1005,6 @@ dialog h3 { margin: 0; font-size: 18px; }
     var auto = $('c-auto').checked, envio = +$('c-envio').value;
     if (auto && !(envio >= 1 && envio <= 28)) { $('c-msg').textContent = 'Informe o dia do envio automático (1 a 28).'; return; }
     var c = editando || { id: Math.random().toString(36).slice(2, 12), gerados: {} };
-    // Ao ligar o automático, começa a preencher a partir deste mês.
-    if (auto && !c.automatico) c.autoProximo = mesDe(new Date());
     c.nome = nome; c.cnpj = cnpj; c.prazoDia = prazo; c.automatico = auto; c.origem = $('c-origem').value.trim();
     c.enviarArquivos = $('c-ea').checked; c.masterRemote = $('c-mr').checked;
     if (auto) c.envioDia = envio;
