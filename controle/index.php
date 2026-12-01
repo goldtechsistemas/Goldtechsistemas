@@ -189,7 +189,7 @@ function aplicar_externo(array &$clientes, array $it): array {
 }
 
 // Busca as empresas do Gold Tech CRM e cadastra aqui as que faltam (o CNPJ evita cadastro repetido).
-// Marca noCrm em todos: true para quem está no CRM, false para quem não está. Nunca apaga cliente.
+// Marca noCrm em todos e apaga quem não está mais no CRM (veja a proteção contra lista incompleta abaixo).
 function sincronizar_crm(string $pasta, string $arq_clientes, array $crm): array {
     $ch = curl_init((string) $crm['url']);
     curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 10,
@@ -224,21 +224,28 @@ function sincronizar_crm(string $pasta, string $arq_clientes, array $crm): array
         }
     }
     $mudou = $novos > 0;
-    foreach ($atual['clientes'] as &$c) {
+    // Quem não está mais no CRM é apagado daqui, com o histórico. Proteção: se o CRM mandar uma lista
+    // vazia ou com menos da metade das empresas que estavam lá, não apaga ninguém (resposta incompleta).
+    $antes_no_crm = count(array_filter($atual['clientes'], function ($c) { return !empty($c['noCrm']); }));
+    $pode_apagar = count($no_crm) > 0 && count($no_crm) * 2 >= $antes_no_crm;
+    $removidos = []; $ficam = [];
+    foreach ($atual['clientes'] as $c) {
         $esta = isset($no_crm[$c['cnpj']]);
+        if (!$esta && $pode_apagar) { $removidos[] = $c['nome']; $mudou = true; continue; }
         if (($c['noCrm'] ?? null) !== $esta) { $c['noCrm'] = $esta; $mudou = true; }
         $c['gerados'] = (object) (array) ($c['gerados'] ?? []);
         $c['envios'] = limpar_envios($c['envios'] ?? []);
         $c['pendencias'] = limpar_pendencias($c['pendencias'] ?? []);
+        $ficam[] = $c;
     }
-    unset($c);
+    $atual['clientes'] = $ficam;
     if ($mudou) {
         $atual['rev'] = (int) $atual['rev'] + 1; $atual['alterado'] = date('c');
         gravar_json($arq_clientes, $atual);
     }
     $fora = count(array_filter($atual['clientes'], function ($c) { return empty($c['noCrm']); }));
     return ['ok' => true, 'quando' => date('c'), 'noCrm' => count($no_crm), 'novos' => $novos, 'cpf' => $cpf,
-        'invalidos' => $invalidos, 'foraDoCrm' => $fora];
+        'invalidos' => $invalidos, 'foraDoCrm' => $fora, 'removidos' => $removidos, 'remocaoSuspensa' => !$pode_apagar];
 }
 
 session_name('gtcontrole');
@@ -1138,7 +1145,10 @@ dialog h3 { margin: 0; font-size: 18px; }
       var partes = [r.novos ? r.novos + ' cliente(s) novo(s) do CRM' : 'Nenhum cliente novo no CRM'];
       if (r.cpf) partes.push(r.cpf + ' com CPF (fora do Sintegra)');
       if (r.invalidos && r.invalidos.length) partes.push(r.invalidos.length + ' com CNPJ inválido no CRM');
-      if (avisar || r.novos) aviso(partes.join(' · '));
+      var rem = r.removidos || [];
+      if (rem.length) partes.push('Saíram do CRM e foram removidos: ' + rem.slice(0, 5).join(', ') + (rem.length > 5 ? ' e mais ' + (rem.length - 5) : ''));
+      if (r.remocaoSuspensa && r.foraDoCrm) partes.push('O CRM mandou uma lista incompleta; ninguém foi removido');
+      if (avisar || r.novos || rem.length) aviso(partes.join(' · '));
       if (r.invalidos && r.invalidos.length && avisar) console.warn('CNPJ inválido no CRM:', r.invalidos);
       return carregar();
     }).catch(function (e) { if (avisar) aviso(e.message); })
