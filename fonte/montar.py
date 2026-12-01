@@ -58,6 +58,17 @@ especiais = {
 }
 html = re.sub(r"\{\{([a-z0-9_-]+)\}\}", lambda m: especiais.get(m.group(1)) or img(m.group(1)), html)
 
+# FAQPage: gerado das perguntas da seção #duvidas, para o schema nunca divergir do texto da página.
+import json, html as _h
+_pares = re.findall(r"<details><summary><span>(.*?)</span></summary><p>(.*?)</p></details>", html, re.S)
+if _pares:
+    _limpa = lambda t: _h.unescape(re.sub(r"<[^>]+>", "", t)).strip()
+    _faq = {"@context": "https://schema.org", "@type": "FAQPage",
+            "mainEntity": [{"@type": "Question", "name": _limpa(q),
+                            "acceptedAnswer": {"@type": "Answer", "text": _limpa(a)}} for q, a in _pares]}
+    _js = json.dumps(_faq, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    html = html.replace("</head>", f'<script type="application/ld+json">{_js}</script>\n</head>', 1)
+
 # Palavras com hífen não quebram no meio; só mexe no texto visível, fora de tags e scripts.
 PULAR = re.compile(r"<(script|style|pre|code|title|textarea|select|svg)\b.*?</\1>", re.S | re.I)
 TAG = re.compile(r"(<!--.*?-->|<[^>]*>)", re.S)
@@ -89,3 +100,7 @@ if "{{" in html:
 
 open(os.path.join(RAIZ, "index.html"), "w", encoding="utf-8").write(html)
 print(f"index.html montado: {len(html.encode()) / 1024:.0f} KB")
+
+# Páginas de segmento (uma pasta por segmento) e sitemap.xml
+import runpy
+runpy.run_path(os.path.join(AQUI, "segmentos.py"))

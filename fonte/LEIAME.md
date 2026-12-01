@@ -10,6 +10,12 @@ O site publicado é o `index.html` da raiz do repositório. Ele é montado a par
 4. Faça commit e push. A Vercel publica sozinha em goldtechsistemas.vercel.app.
 5. Na Hostinger (goldtechsistemas.com), envie o `index.html` novo, e as imagens novas se houver, para a pasta `public_html` pelo Gerenciador de Arquivos.
 
+## Páginas de segmento e SEO
+
+- `python fonte/montar.py` também gera as páginas `sistema-para-*/index.html` e o `sitemap.xml`, a partir de `fonte/segmentos.py`. Para mudar o texto de um segmento, edite a lista `PAGINAS` nesse arquivo.
+- A meta tag `google-site-verification` (Search Console) fica no começo de `fonte/pagina.html`. Não remova, senão o site perde a verificação.
+- Na Hostinger, envie também as pastas `sistema-para-*` e o `sitemap.xml` para `public_html`.
+
 ## Imagens
 
 - Todas ficam em `img/`, em WebP.
