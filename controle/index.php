@@ -934,13 +934,14 @@ dialog h3 { margin: 0; font-size: 18px; }
   }
   // Clientes automáticos não ganham mais data sozinhos: o "gerado em" só entra quando a
   // integração lê o e-mail do envio. Antes a tela preenchia a data no dia do envio; aqui
-  // apagamos essas datas (meses antes de autoProximo, sem e-mail, com o dia do envio) uma vez só.
+  // apagamos, uma vez só, toda data sem e-mail dos meses que a tela podia ter preenchido
+  // (antes de autoProximo), qualquer que seja o dia.
   function corrigirAutomaticos() {
     var mudou = false;
     estado.clientes.forEach(function (c) {
       if (!c.autoProximo) return;
       Object.keys(c.gerados || {}).forEach(function (m) {
-        if (m < c.autoProximo && !(c.envios || {})[m] && c.envioDia && c.gerados[m] === prazoISO(m, c.envioDia)) delete c.gerados[m];
+        if (m < c.autoProximo && !(c.envios || {})[m]) delete c.gerados[m];
       });
       c.autoProximo = ''; mudou = true;
     });
