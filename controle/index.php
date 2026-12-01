@@ -511,6 +511,7 @@ tr:last-child td { border-bottom: 0; }
 .tag.ok { background: var(--ok-dim); color: var(--ok); } .tag.crit { background: var(--crit-dim); color: var(--crit); }
 .tag.warn { background: var(--warn-dim); color: var(--warn); } .tag.auto { background: var(--auto-dim); color: var(--auto); }
 .tag.nota { background: var(--nota-dim); color: var(--nota); }
+.tag.okauto { background: var(--ok); color: #0c2a1c; } /* gerado pelo envio automático: verde cheio, "Gerado" manual fica verde claro */
 .pend { display: block; font-size: 12px; color: var(--nota); margin-top: 4px; text-decoration: none; }
 a.pend:hover { text-decoration: underline; }
 .prazo small { display: block; color: var(--muted); font-size: 12px; }
@@ -765,10 +766,13 @@ dialog h3 { margin: 0; font-size: 18px; }
   // ---------- situação de cada cliente no mês ----------
   function situacao(c, m) {
     var gerado = (c.gerados || {})[m], prazo = prazoISO(m, c.prazoDia || 10), hoje = hojeISO();
-    if (gerado) return { cls: 'ok', txt: 'Gerado', ordem: 3, prazo: prazo, gerado: gerado };
+    // Cliente automático com o e-mail do envio lido: conta como gerado, mas aparece como "Automático" (verde cheio).
+    if (gerado) return c.automatico && (c.envios || {})[m]
+      ? { cls: 'ok', tag: 'okauto', txt: 'Automático', ordem: 3, prazo: prazo, gerado: gerado }
+      : { cls: 'ok', txt: 'Gerado', ordem: 3, prazo: prazo, gerado: gerado };
     var pend = (c.pendencias || {})[m];
     if (pend) return { cls: 'nota', txt: 'Nota pendente', ordem: 0, prazo: prazo, pend: pend };
-    if (c.automatico) return { cls: 'auto', txt: 'Automático', ordem: 2, prazo: prazo, envio: c.envioDia ? prazoISO(m, c.envioDia) : '' };
+    if (c.automatico) return { cls: 'auto', txt: 'Aguardando envio', ordem: 2, prazo: prazo, envio: c.envioDia ? prazoISO(m, c.envioDia) : '' };
     if (hoje > prazo) return { cls: 'crit', txt: 'Atrasado', ordem: 0, prazo: prazo };
     return { cls: 'warn', txt: 'Pendente', ordem: 1, prazo: prazo };
   }
@@ -819,7 +823,7 @@ dialog h3 { margin: 0; font-size: 18px; }
       tr.innerHTML =
         '<td data-rot="Empresa / CNPJ"><div class="nome"></div><div class="cnpj"></div><div class="origem"></div></td>' +
         '<td data-rot="Prazo" class="prazo"><span></span><small></small></td>' +
-        '<td data-rot="Situação"><span class="tag ' + s.cls + '"></span></td>' +
+        '<td data-rot="Situação"><span class="tag ' + (s.tag || s.cls) + '"></span></td>' +
         '<td data-rot="Gerado em"><div class="gerado"><input type="date" aria-label="Data em que o Sintegra foi gerado"><button class="btn btn-sm" type="button" data-a="hoje">Gerado hoje</button><button class="btn btn-sm btn-ghost" type="button" data-a="limpar">Desmarcar</button></div><a class="email" target="_blank" rel="noopener" hidden></a></td>' +
         '<td data-rot="Envio automático"><label class="switch"><input type="checkbox" data-a="auto"> Automático</label></td>' +
         '<td data-rot="EnviarArquivos"><label class="switch"><input type="checkbox" data-a="ea"> Instalado</label></td>' +
