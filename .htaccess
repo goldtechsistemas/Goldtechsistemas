@@ -12,3 +12,11 @@
     Header set Cache-Control "public, max-age=604800"
   </FilesMatch>
 </IfModule>
+
+# Endereco unico para o Google: www.goldtechsistemas.com vai para goldtechsistemas.com (redirecionamento 301),
+# para o Google nao ver o mesmo site em dois enderecos.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP_HOST} ^www\.goldtechsistemas\.com$ [NC]
+  RewriteRule ^ https://goldtechsistemas.com%{REQUEST_URI} [L,R=301]
+</IfModule>

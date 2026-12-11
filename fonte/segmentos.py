@@ -10,7 +10,7 @@ from urllib.parse import quote
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
 SITE = "https://goldtechsistemas.com"
-HOJE = "2026-11-25"
+HOJE = "2026-12-11"
 
 fonte = open(os.path.join(AQUI, "pagina.html"), encoding="utf-8").read()
 CSS = re.search(r"<style>.*?</style>", fonte, re.S).group(0).replace('url("fonts/', 'url("/fonts/')
@@ -229,6 +229,9 @@ def pagina(p):
       <ul class="seg-links">
 {outros}
       </ul>
+      <ul class="seg-links">
+{temas_links()}
+      </ul>
     </div>
   </section>
   <footer class="site">
@@ -245,13 +248,15 @@ def pagina(p):
 </html>
 """
 
-for p in PAGINAS:
+exec(open(os.path.join(AQUI, "temas.py"), encoding="utf-8").read())
+
+for p in PAGINAS + TEMAS:
     pasta = os.path.join(RAIZ, p["slug"])
     os.makedirs(pasta, exist_ok=True)
-    open(os.path.join(pasta, "index.html"), "w", encoding="utf-8").write(pagina(p))
+    open(os.path.join(pasta, "index.html"), "w", encoding="utf-8").write(tema(p) if p in TEMAS else pagina(p))
 
-urls = [("/", "1.0")] + [(f"/{p['slug']}/", "0.8") for p in PAGINAS]
+urls = [("/", "1.0")] + [(f"/{p['slug']}/", "0.8") for p in TEMAS + PAGINAS]
 xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
 xml += "".join(f"  <url><loc>{SITE}{u}</loc><lastmod>{HOJE}</lastmod></url>\n" for u, _ in urls) + "</urlset>\n"
 open(os.path.join(RAIZ, "sitemap.xml"), "w", encoding="utf-8").write(xml)
-print(f"{len(PAGINAS)} páginas de segmento + sitemap.xml gerados")
+print(f"{len(PAGINAS)} páginas de segmento + {len(TEMAS)} páginas de tema + sitemap.xml gerados")

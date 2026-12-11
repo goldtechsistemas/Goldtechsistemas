@@ -37,3 +37,8 @@ O site publicado é o `index.html` da raiz do repositório. Ele é montado a par
 - Formulário: envia pelo Formspree (`formspree.io/f/maqkenaz`) e registra o evento Lead no Pixel da Meta.
 - Regra de cache da Hostinger: `.htaccess`.
 - A pasta `fonte/` não vai para a Vercel (está no `.vercelignore`) e não precisa ir para a Hostinger.
+
+## Páginas de tema (SEO)
+
+- `fonte/temas.py` gera as páginas `sistema-fiscal/`, `arquivos-fiscais-para-contador/` e `sistema-para-loja-em-sete-lagoas/`, feitas para buscas no Google ("sistema fiscal", arquivos para o contador e Sete Lagoas). Para mudar um texto, edite a lista `TEMAS` e rode `python fonte/montar.py`.
+- Na Hostinger, envie também essas três pastas, o `sitemap.xml` e o `.htaccess` para `public_html`. O `.htaccess` manda `www.goldtechsistemas.com` para `goldtechsistemas.com`.
